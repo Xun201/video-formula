@@ -1,0 +1,32 @@
+name: 建议反馈（中文）
+description: 用着不顺手、想要新功能、觉得哪里别扭
+labels: ["enhancement"]
+body:
+  - type: checkboxes
+    id: selfcheck
+    attributes:
+      label: 提交前请先勾选；未按说明提交的建议可能被直接关闭
+      options:
+        - label: 我用的是最新发布的版本，或最近的主干代码
+        - label: 我搜索过现有 issue（含已关闭的），没有找到重复建议
+        - label: 我的标题写清了具体内容，不是「一个建议」这类泛称
+        - label: 我了解本仓库为专有许可，不接受代码修改（Pull Request 会被关闭），建议请走 issue
+        - label: 我知晓包含明显 AI 生成特征文本的建议可能被忽略或直接关闭
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到的问题？（哪一步不顺手、哪里看不懂、哪里不像人话）
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你希望它怎么改？
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 其他内容（截图或参考片段）
+    validations:
+      required: false
