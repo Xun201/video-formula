@@ -4,7 +4,7 @@
 时长不定死，按信息点数走——30 秒到 3 分钟都可能，像写作文可长可短，但每段必须写够写细。
 
 ![license](https://img.shields.io/badge/license-Proprietary-red)
-![version](https://img.shields.io/badge/version-0.0.1--early-orange)
+![version](https://img.shields.io/badge/version-0.0.2--early-orange)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 
 它不是视频渲染器，是「解题器」：把做视频的要求当题目，按固定六步解出骨架
@@ -17,7 +17,8 @@
 python formula.py          # 交互式，逐格提问
 ```
 
-1. 回答六个问题：产品名 / 一句话 / 痛点 / 数字（可空）/ 亮点 / 反差点（可空）
+1. 回答六个问题：产品名 / 一句话 / 痛点 / 数字（可空）/ 亮点 / 反差点（可空）。
+   **每一项都会先给你看「好例子 / 坏例子 / 坏在哪」，答不合格当场打回并给改法——不用自己猜怎么写。**
 2. 写信息点：要讲几个点？每个点写清「画面是什么 / 一句话怎么说 / 有没有数字」——至少 3 个
 3. 工具自动选推进方式、排数字、出分镜（时长=信息点数×4 秒＋固定段，30~50 秒起步，点越多越长）
 4. 在 `out/产品名_时间戳/` 拿到三样：`分镜表.md`、`提示词.txt`、`check.md`（十条铁律＋写够校验双闸）

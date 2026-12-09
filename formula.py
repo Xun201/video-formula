@@ -20,7 +20,7 @@ import sys
 import time
 import urllib.request
 
-__version__ = "0.0.1"
+__version__ = "0.0.2"
 VERSION = __version__
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -63,36 +63,122 @@ def load_style(style_id):
 
 def ask(q, hint, default=""):
     tail = ("（候选：%s）" % hint) if hint else ""
-    val = input("%s%s%s：> " % (q, tail, ("[回车=%s]" % default) if default else "")).strip()
+    val = _read_line("%s%s%s：> " % (q, tail, ("[回车=%s]" % default) if default else ""))
     return val or default
 
 
+# ---------------------------------------------------------------- 引导式提问
+
+
+GUIDE = {
+    "产品名": {"good": "禁话题", "bad": "一个基于AI技术的智能工具箱",
+               "why": "坏在又长又像说明书标题——超 6 个字就得起简称"},
+    "一句话": {"good": "一个不看你聊天的 AI 小工具", "bad": "赋能全场景智能化生态",
+               "why": "坏在全是空话词（赋能/生态/一站式）——说清「它是什么」"},
+    "痛点": {"good": "想跟 AI 说件事，打了一半又删掉", "bad": "隐私焦虑",
+             "why": "坏在是概念不是动作——要一个镜头拍得出来的具体场景"},
+    "亮点": {"good": "本地运行，不装扩展，不改 AI 软件", "bad": "行业领先的最强方案",
+             "why": "坏在吹嘘词（最/第一/领先）——要一句不吹的实话"},
+    "反差": {"good": "以为它要读你的对话，其实不读", "bad": "功能强大",
+             "why": "坏在没有反差——格式是「用户以为…其实…」（可空）"},
+    "英文名": {"good": "BAN TOPIC", "bad": "一个关于隐私保护的翻译",
+               "why": "坏在是句子——标题卡英文副标要拉丁字母短语"},
+    "副标": {"good": "一个不看你聊天的 AI 小工具", "bad": "打造极致体验",
+             "why": "坏在空话——写清「它解决什么」"},
+    "落板定位": {"good": "本地运行 · 不装扩展", "bad": "颠覆行业",
+                "why": "坏在喊口号——可选；留空则落板只放产品名"},
+}
+
+
+def _read_line(prompt):
+    try:
+        return input(prompt).strip()
+    except EOFError:
+        raise SystemExit("\n[中止] 输入流结束了——交互模式需要逐项输入；脚本化喂题请用 --json 文件。")
+
+
+def ask_guided(key, prompt, validator, default=""):
+    """引导式提问：先看好例子/坏例子/坏在哪；答不合格当场指出，直到合格。"""
+    g = GUIDE.get(key)
+    if g:
+        print("【%s】怎么答：" % key)
+        print("  ✓ 好例子：%s" % g["good"])
+        print("  ✗ 坏例子：%s —— %s" % (g["bad"], g["why"]))
+    while True:
+        val = _read_line("%s：> " % prompt) or default
+        err = validator(val)
+        if err:
+            print("  ✗ 不合格：%s\n    改法：%s" % (err, g["why"] if g else "照好例子重答"))
+            continue
+        return val
+
+
+def reject_empty(v):
+    return "不能为空" if not v else None
+
+
+def reject_empty6(v):
+    if not v:
+        return "不能为空"
+    return None if 6 <= len(v) <= 15 else "字数 %d，要 6~15 个字" % len(v)
+
+
 def collect_points_interactive():
-    n = int(ask("⑦ 要讲几个信息点？", "至少 3 个；3 点约 30 秒、5 点约 37 秒、8 点约 49 秒", "3"))
+    print("【信息点】每个点必须三样齐：画面 + 一句字幕 + 数字/事实")
+    print("  ✓ 好例子：画面「输入框里手动敲前提」字幕「每次都得手打一遍」数字「手打 6 次」")
+    print("  ✗ 坏例子：只写「讲下功能」——没有画面、没有数字，拍不了")
+    n = int(ask("要讲几个信息点？", "至少 3 个；3 点约 30 秒、5 点约 37 秒、8 点约 49 秒", "3"))
     while n < 3:
-        n = int(ask("　至少 3 个，再多想一个：现在几个？", "3~8", "3"))
+        n = int(ask("  至少 3 个，再多想一个：现在几个？", "3~8", "3"))
     points = []
     for i in range(1, n + 1):
         print("　—— 信息点 %d/%d ——" % (i, n))
-        scene = ask("　　画面是什么（拍得出来的具体画面）", "")
-        line = ask("　　一句话怎么说（字幕，6~15 字）", "")
-        fact = ask("　　有没有数字/事实支撑（可空）", "例：30 秒 → 3 秒")
+        scene = ask_guided("point_scene", "　　画面是什么（镜头拍得出来的具体画面）",
+                           lambda v: None if len(v) >= 8 else "太笼统（至少 8 个字），要拍得出来的具体画面")
+        line = ask_guided("point_line", "　　一句话怎么说（字幕，6~15 字）",
+                          reject_empty6)
+        fact = ask_guided("point_fact", "　　数字/事实（没有数字就给一个事实）",
+                          reject_empty)
         points.append({"scene": scene, "line": line, "fact": fact})
     return points
 
 
+def _v_oneline(v):
+    for w in ("赋能", "生态", "一站式"):
+        if w in v:
+            return "空话词「%s」——说清「它是什么」" % w
+    return reject_empty(v)
+
+
+def _v_pain(v):
+    for w in ("焦虑", "需求", "体验", "意识", "观念", "情绪", "压力"):
+        if v.endswith(w):
+            return "概念词「%s」结尾——必须是动作或场景" % w
+    return reject_empty(v)
+
+
+def _v_highlight(v):
+    for w in ("最", "第一", "领先"):
+        if w in v:
+            return "吹嘘词「%s」——要一句不吹的实话" % w
+    return reject_empty(v)
+
+
 def collect_interactive():
     six = {}
-    six["产品名"] = ask("① 产品名", "一句话能读出来；超 6 个字建议起简称")
+    six["产品名"] = ask_guided("产品名", "① 产品名", reject_empty)
     if len(six["产品名"]) > 6:
-        six["产品名"] = ask("　　超 6 个字，请给简称", "两到四个字", six["产品名"])
-    six["一句话"] = ask("② 一句话：它是什么", "不许出现 赋能/生态/一站式")
-    six["痛点"] = ask("③ 痛点：用户现在的具体麻烦", "必须是动作或场景，例：打了一半又删掉")
+        six["产品名"] = ask_guided("产品名", "　　超 6 个字，请给简称", reject_empty, six["产品名"])
+    six["一句话"] = ask_guided("一句话", "② 一句话：它是什么", _v_oneline)
+    six["痛点"] = ask_guided("痛点", "③ 痛点：用户现在的具体麻烦", _v_pain)
     six["数字"] = ask("④ 数字：前后对比（可空）", "按出片顺序，例：手打 6 次 / 30 秒 → 点 1 次 / 3 秒 / 联网 0 次")
-    six["亮点"] = ask("⑤ 亮点：一句不吹的实话", "不许出现 最/第一/领先")
-    six["反差"] = ask("⑥ 反差点（可空）", "用户以为 vs 其实")
-    six["英文名"] = ask("标题卡英文副标", "拉丁字母，如 BAN TOPIC")
-    six["副标"] = ask("标题卡一句副标（说明它解决什么）", "一句 ≤15 字", six["一句话"])
+    six["亮点"] = ask_guided("亮点", "⑤ 亮点：一句不吹的实话", _v_highlight)
+    six["反差"] = ask_guided("反差", "⑥ 反差点：用户以为 vs 其实（可空）",
+                            lambda v: None)  # 可空
+    six["英文名"] = ask_guided("英文名", "标题卡英文副标", reject_empty)
+    six["副标"] = ask_guided("副标", "标题卡一句副标（说明它解决什么）", reject_empty, six["一句话"])
+    six["落板定位"] = ask_guided("落板定位", "落板要不要带一句定位（可空，回车=只放产品名）",
+                                lambda v: None)
     six["points"] = collect_points_interactive()
     quiz = {}
     if not six["数字"].strip():
