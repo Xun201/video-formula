@@ -93,3 +93,55 @@ def check_storyboard(story, style):
     add("10 字体可商用（思源系）", ok10, "风格字体：%s" % (fonts or "未声明"))
 
     return results
+
+
+def check_richness(story, style):
+    """写够校验：把分镜表给别人，他能照着做出来吗？做不到就是写不够。"""
+    beats = story["beats"]
+    six = story.get("six", {})
+    results = []
+
+    def add(rule, ok, detail):
+        results.append({"rule": rule, "ok": bool(ok), "detail": detail})
+
+    # 1 钩子段：可拍的具体动作（不许只是「痛点」两个字）
+    h = beats[0]
+    concrete = (len(h["scene"]) >= 12) and (six.get("痛点", "") in h["scene"])
+    add("钩子·可拍的具体动作", concrete,
+        "开场画面「%s」" % h["scene"][:24] if concrete else "开场画面太笼统或没挂住痛点动作（%s）" % h["scene"][:24])
+
+    # 2 标题卡三样齐：中文主标 + 英文副标 + 一句副标
+    cn = six.get("产品名", "")
+    en = six.get("英文名", "")
+    sub = six.get("副标", "")
+    missing = [n for n, v in (("中文主标", cn), ("英文副标", en), ("一句副标", sub)) if not str(v).strip()]
+    add("标题卡·三样齐", not missing,
+        "主标「%s」英文「%s」副标「%s」" % (cn, en or "缺", sub or "缺") if not missing else "缺：%s" % "、".join(missing))
+
+    # 3 推进序列：每个信息点都有 画面描述 + 字幕 + 数字/事实
+    poor = []
+    for b in beats:
+        if b["kind"] != "point":
+            continue
+        p = b["point"] or {}
+        lack = [k for k, v in (("画面", p.get("scene")), ("字幕", p.get("line")), ("数字/事实", p.get("fact"))) if not str(v).strip()]
+        if lack:
+            poor.append("%s缺%s" % (b["id"], "、".join(lack)))
+    add("信息点·每个都有画面+字幕+数字/事实", not poor,
+        "全部 %d 个信息点齐活" % sum(1 for b in beats if b["kind"] == "point") if not poor else "；".join(poor))
+
+    # 4 回扣：写明回到开头哪个画面、变成什么样
+    r = [b for b in beats if b["kind"] == "recall"]
+    if r:
+        ok4 = ("回到开头" in r[0]["scene"]) and (six.get("痛点", "") in r[0]["scene"]) and ("这次" in r[0]["scene"])
+        add("回扣·写明回到哪、变成什么样", ok4, "回扣画面「%s」" % r[0]["scene"][:30])
+    else:
+        add("回扣·写明回到哪、变成什么样", False, "没有回扣拍")
+
+    # 5 落板：产品名（+可选定位）
+    e = [b for b in beats if b["kind"] == "endboard"]
+    ok5 = bool(e) and (e[0]["subtitle"] or "").strip() == cn
+    add("落板·产品名（+可选一句定位）", ok5,
+        "落板「%s」" % (e[0]["subtitle"] if e else "缺落板拍"))
+
+    return results
