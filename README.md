@@ -7,6 +7,8 @@
 ![version](https://img.shields.io/badge/version-0.0.2--early-orange)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 
+> **合法使用声明**：本工具仅供合法使用。禁止用于未经授权访问他人系统。
+
 它不是视频渲染器，是「解题器」：把做视频的要求当题目，按固定六步解出骨架
 （钩子 → 标题卡 → 推进序列 → 回扣 → 落板），每一步都有可判定的规则，
 不靠感觉。渲染是下一步的事，解题对了，片才可能对。
